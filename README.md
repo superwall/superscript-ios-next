@@ -12,21 +12,13 @@ This is the slim successor to [`superscript-ios`](https://github.com/superwall/s
 
 Then add `Superscript` as a target dependency.
 
-## CocoaPods
-
-```ruby
-pod 'Superscript', '~> 1.0'
-```
-
-The pod's `prepare_command` downloads the xcframework from the matching GitHub Release at install time.
-
 ## How releases work
 
 Releases are produced by `.github/workflows/release.yml` in response to a `repository_dispatch` event triggered by the upstream Rust repo, [`superwall/superscript`](https://github.com/superwall/superscript). On each release the workflow:
 
 1. Builds `libcel.xcframework` from the Rust source.
 2. Zips the framework and uploads it as a release asset on a new tag.
-3. Computes the Swift Package Manager checksum and rewrites `Package.swift` and `Superscript.podspec` to reference the new release.
+3. Computes the Swift Package Manager checksum and rewrites `Package.swift` to reference the new release.
 4. Commits the (small) text changes and pushes the tag.
 
 No binaries ever land in git.

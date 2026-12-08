@@ -22,12 +22,6 @@ jobs:
   release:
     runs-on: macos-latest
 
-    # Expose the pod-trunk token at job level so step-level `if:` can
-    # gate on whether it's configured. (The `secrets` context isn't
-    # readable directly from `if:` expressions.)
-    env:
-      COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-
     steps:
       - name: Checkout iOS Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -143,10 +137,9 @@ jobs:
           size=$(du -h artifact/libcel.xcframework.zip | cut -f1)
           echo "Built libcel.xcframework.zip ($size, sha256/SPM=$checksum)"
 
-      - name: Rewrite Package.swift & Podspec
+      - name: Rewrite Package.swift
         if: env.SKIP != 'true'
         env:
-          V: ${{ steps.version.outputs.version }}
           CHECKSUM: ${{ steps.artifact.outputs.checksum }}
           URL: https://github.com/superwall/superscript-ios-next/releases/download/${{ steps.version.outputs.version }}/libcel.xcframework.zip
         run: |
@@ -166,10 +159,6 @@ jobs:
           p.write_text(src)
           PY
 
-          # Podspec: bump s.version. The download URL is derived from
-          # s.version in prepare_command, so no other edit is needed.
-          sed -i '' "s/s\.version          = \".*\"/s.version          = \"${V}\"/" ios/Superscript.podspec
-
       - name: Commit & Push to main
         if: env.SKIP != 'true'
         working-directory: ios
@@ -184,7 +173,7 @@ jobs:
           git fetch origin main --tags
           git pull --rebase --autostash origin main
 
-          git add Package.swift Superscript.podspec Sources/Superscript/cel.swift
+          git add Package.swift Sources/Superscript/cel.swift
           # If nothing changed (e.g. swift glue identical to last release),
           # still record an empty commit so the tag has a release commit.
           git commit -m "Release ${v}" || git commit --allow-empty -m "Release ${v}"
@@ -208,15 +197,3 @@ jobs:
             --notes "Automated release. See [the upstream Rust release](https://github.com/superwall/superscript/releases/tag/$v) for changes." \
             --target main \
             "../artifact/libcel.xcframework.zip"
-
-      - name: Publish to CocoaPods Trunk
-        # Skipped automatically when the COCOAPODS_TRUNK_TOKEN secret is
-        # missing, so the workflow can validate SPM publishing end-to-end
-        # before the secret is configured. Add the secret with:
-        #   gh secret set COCOAPODS_TRUNK_TOKEN -R superwall/superscript-ios-next
-        if: env.SKIP != 'true' && env.COCOAPODS_TRUNK_TOKEN != ''
-        working-directory: ios
-        run: |
-          # `pod trunk push` runs prepare_command, which fetches the asset we
-          # just uploaded — so this step must come AFTER the GitHub release.
-          pod trunk push Superscript.podspec --allow-warnings
